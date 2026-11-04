@@ -1,0 +1,191 @@
+services:
+  # docker compose build builder-debian12
+  # docker compose run --rm builder-debian12
+  builder-debian12:
+    platform: linux/amd64
+    container_name: otx-rt-builder-debian12
+    image: diagmanager:debian12
+    volumes:
+      - /mnt/d/Workspace/Products/OtxDiagManager/:/otx-diagmanager
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Libs/:/Libs
+      - /otx-diagmanager/src/lib/vwmcd/vwmcd_x86_64
+      - ../.build/debian12/otx-diagmanager:/build/otx-diagmanager
+      - ../.build/debian12/otx-rt:/build/otx-rt
+      - ../.output/debian12/include/:/build/include
+      - ../.output/debian12/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= enviroment ======================================= " &&
+        echo "============================================================================ " &&
+        export LD_LIBRARY_PATH=/opt/vw/lib:$$LD_LIBRARY_PATH &&
+        echo LD_LIBRARY_PATH=$$LD_LIBRARY_PATH &&
+        echo "============================================================================ " &&
+        echo "========================= toolchain.cmake ================================== " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME Linux)"       >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER gcc)"          >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER g++)"        >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-diagmanager ========================= " &&
+        echo "============================================================================ " &&
+        rm -rf /otx-diagmanager/src/lib/vwmcd/vwmcd_x86_64/libmcdkernel.so &&
+        ln -s /opt/vw/lib/libmcdkernel.so /otx-diagmanager/src/lib/vwmcd/vwmcd_x86_64/libmcdkernel.so &&
+        mkdir -p /build/otx-diagmanager &&
+        cd /build/otx-diagmanager &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DDIAGMANAGER_BUILD_STATIC_LIBS=ON \
+            -DUSE_VWMCD90=OFF \
+            -DUSE_VWMCDSP=OFF \
+            -DUSE_VWMCD_LINK_LIBRARY=ON \
+            -DUSE_DIAGMANAGER_RUNNER=ON \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            /otx-diagmanager &&
+        make -j8 &&
+        cp -a /build/otx-diagmanager/bin/. /build/bin/ &&
+        cp -a /build/otx-diagmanager/lib/. /build/bin/ &&
+        cp -a /build/otx-diagmanager/bin/include/. /build/include/ &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt ================================== " &&
+        echo "============================================================================ " &&
+        touch /build/otx-diagmanager/lib/libProtoGenWrapper.a &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            /otx-rt &&
+        make -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true
+
+  # docker compose run --rm builder-debian12-asan
+  # ASan + LSan build of worker-cpp, on glibc rather than Alpine/musl.
+  # LeakSanitizer needs to stop the world and walk the thread registry and
+  # TLS to decide what is still reachable, and that code is written against
+  # glibc -- on musl it is unreliable, which is why Alpine ships ASan with
+  # detect_leaks off by default. Debian 12 is the nearest glibc base we
+  # already build on, so leak hunting happens here and the result is
+  # confirmed back on Alpine afterwards.
+  # Unlike the alpine services this uses plain gcc: Debian's libgcc-12-dev
+  # pulls in libasan8/liblsan0, so -fsanitize=address works out of the box
+  # and no clang/compiler-rt detour is needed. LSan is part of ASan on
+  # Linux (detect_leaks=1 by default), so this one build covers both.
+  # Same 3rd-party-libs caveat as the alpine sanitizer builds: Poco, gRPC,
+  # Boost and friends in otx-3rd-libs:debian12 are NOT instrumented. That
+  # costs nothing for leak detection -- ASan replaces malloc/free
+  # process-wide, so allocations made inside them are still tracked and
+  # still reported -- but it does mean std::vector/std::string handed
+  # across the boundary trips container-overflow false positives, hence
+  # detect_container_overflow=0 in the ASAN_OPTIONS below.
+  # USE_DIAGMANAGER=OFF so this never has to build otx-diagmanager first;
+  # /opt/vw comes from the diagmanager:debian12 base image.
+  # The ASan runtime is linked dynamically, so run the worker inside this
+  # same container (docker compose run --rm builder-debian12-asan sh) where
+  # libasan8 is present. Add -static-libasan to the linker flags only when
+  # the binary has to be packaged into a runtime image without it.
+  # Uses its own .build/.output dirs (debian12-asan) so it never clobbers
+  # the Release build. Run the result with, at minimum:
+  #   ASAN_OPTIONS=detect_leaks=1:detect_container_overflow=0:log_path=/build/bin/asan:print_stacktrace=1
+  #   LSAN_OPTIONS=suppressions=/worker-cpp/.lsan-suppressions.txt:print_suppressions=0
+  # The worker never exits on its own, so send it SIGUSR1 (or call
+  # __lsan_do_recoverable_leak_check) to get a report mid-run instead of
+  # waiting for an exit that never comes.
+  builder-debian12-asan:
+    platform: linux/amd64
+    container_name: otx-rt-builder-debian12-asan
+    image: diagmanager:debian12
+    volumes:
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/otx4dci/worker-cpp/:/worker-cpp
+      - ../.build/debian12-asan/otx-rt:/build/otx-rt
+      - ../.output/debian12-asan/include/:/build/include
+      - ../.output/debian12-asan/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= enviroment ======================================= " &&
+        echo "============================================================================ " &&
+        export LD_LIBRARY_PATH=/opt/vw/lib:$$LD_LIBRARY_PATH &&
+        echo LD_LIBRARY_PATH=$$LD_LIBRARY_PATH &&
+        echo "============================================================================ " &&
+        echo "========================= toolchain.cmake ================================== " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME Linux)"       >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER gcc)"          >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER g++)"        >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt (RelWithDebInfo + ASan/LSan) ===== " &&
+        echo "============================================================================ " &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DUSE_DIAGMANAGER=OFF \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            -DBUILD_EXTERNAL_PROJECT_PATH=/worker-cpp \
+            /otx-rt &&
+        make TestRuntime -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true

@@ -1,0 +1,47 @@
+# Packages the pre-built OTX C++ worker binary on top of a bare alpine
+# base image (only needs the shared libs the binary dynamically links
+# against: libstdc++/libgcc — the rest is statically linked in).
+# Build from the repo root:
+#   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:latest .
+#
+# For a debug build (gdb + core dumps enabled, for analyzing a crash), pass
+# DEBUG_TOOLS=true and BUILD_DIR=alpine-3.22-debug to pick up the
+# RelWithDebInfo binary from the builder-alpine-3.22-debug compose service
+# (see docker-compose/alpine-3.22.yml) instead of the plain Release one --
+# a Release binary has no debug symbols, so gdb would only show addresses:
+#   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:debug --build-arg DEBUG_TOOLS=true --build-arg BUILD_DIR=alpine-3.22-debug .
+#
+# Same idea for a sanitizer-instrumented build (see the
+# builder-alpine-3.22-tsan/-asan compose services): point BUILD_DIR at
+# that variant's output dir and tag accordingly. The sanitizer runtime
+# itself is statically linked into the binary (confirmed via ldd -- no
+# libclang_rt.*.so dependency shows up), so it doesn't strictly need
+# anything extra here; pass SANITIZER_TOOLS=true anyway to also install
+# clang/compiler-rt (mainly for llvm-symbolizer, so ASan/TSan reports show
+# real function/file/line instead of raw binary+offset that then needs
+# manual gdb resolution) and rule out any doubt about the runtime image
+# missing something the build image had:
+#   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:tsan --build-arg DEBUG_TOOLS=true --build-arg SANITIZER_TOOLS=true --build-arg BUILD_DIR=alpine-3.22-tsan .
+#   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:asan --build-arg DEBUG_TOOLS=true --build-arg SANITIZER_TOOLS=true --build-arg BUILD_DIR=alpine-3.22-asan .
+FROM alpine:3.22
+
+ARG DEBUG_TOOLS=false
+ARG SANITIZER_TOOLS=false
+RUN apk add --no-cache libstdc++ \
+    $( [ "$DEBUG_TOOLS" = "true" ] && echo gdb ) \
+    $( [ "$SANITIZER_TOOLS" = "true" ] && echo clang compiler-rt )
+
+ARG BUILD_DIR=alpine-3.22
+WORKDIR /app
+COPY .build/${BUILD_DIR}/otx-rt/bin/OpenTestSystem.Otx.Runtime2.Worker ./
+RUN chmod +x OpenTestSystem.Otx.Runtime2.Worker
+
+ENV WORKER_GRPC_PORT=8899
+EXPOSE 8899
+# ulimit -c unlimited is harmless either way (core dumps just need
+# core_pattern on the node set to a plain file path, not a pipe, to
+# actually land anywhere) so it's always on rather than gated by
+# DEBUG_TOOLS -- exec form ENTRYPOINT can't run shell builtins, so this
+# uses shell form (exec avoids adding a shell layer in the process tree so
+# signals still reach the worker directly).
+ENTRYPOINT ["/bin/sh", "-c", "ulimit -c unlimited && exec ./OpenTestSystem.Otx.Runtime2.Worker"]

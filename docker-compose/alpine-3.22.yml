@@ -1,0 +1,294 @@
+services:
+  # docker compose run --rm builder-alpine-3.22
+  builder-alpine-3.22:
+    platform: linux/amd64
+    container_name: otx-rt-builder-alpine-3.22
+    image: otx-3rd-libs:alpine-3.22
+    volumes:
+      #- /mnt/i/work/Issues/18990/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/otx4dci/worker-cpp/:/worker-cpp
+      - ../.build/alpine-3.22/otx-rt:/build/otx-rt
+      - ../.output/alpine-3.22/include/:/build/include
+      - ../.output/alpine-3.22/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= Creating toolchain.cmake ========================= " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME alpine)"      >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER gcc)"          >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER g++)"        >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt ================================== " &&
+        echo "============================================================================ " &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_CXX_FLAGS="-Dstat64=stat -Dfstat64=fstat" \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DUSE_DIAGMANAGER=OFF \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            -DBUILD_EXTERNAL_PROJECT_PATH=/worker-cpp \
+            /otx-rt &&
+        make help &&
+        make OpenTestSystem.Otx.Runtime2.Worker -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true
+
+  # docker compose run --rm builder-alpine-3.22-tsan
+  # Same as builder-alpine-3.22-debug (RelWithDebInfo, keeps -O2 so timing
+  # doesn't shift enough to mask races) plus -fsanitize=thread on our own
+  # code, to directly catch data races (e.g. the suspected unsynchronized
+  # _terminatedParallelThreads access) as they happen instead of inferring
+  # them from a post-mortem core dump. NOTE: the 3rd-party libs baked into
+  # otx-3rd-libs:alpine-3.22 (Poco, gRPC, Boost, Lua, ...) are NOT
+  # recompiled with TSan -- only OpenTestSystem/worker-cpp's own code is
+  # instrumented. TSan's runtime still intercepts pthread/libc-level
+  # locking process-wide regardless, so races on our own std::mutex/
+  # std::recursive_mutex/std::list usage are still caught; only a race
+  # that lives entirely inside the uninstrumented 3rd-party code itself
+  # would be missed. -static-libtsan avoids needing libtsan.so installed
+  # in the minimal release image. Uses its own .build/.output dirs
+  # (alpine-3.22-tsan) so it never clobbers Release/debug builds; point
+  # Dockerfile.alpine-3.22.release's --build-arg BUILD_DIR=alpine-3.22-tsan
+  # (with DEBUG_TOOLS=true for gdb too) at this one, e.g.:
+  #   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:tsan \
+  #       --build-arg DEBUG_TOOLS=true --build-arg BUILD_DIR=alpine-3.22-tsan .
+  builder-alpine-3.22-tsan:
+    platform: linux/amd64
+    container_name: otx-rt-builder-alpine-3.22-tsan
+    image: otx-3rd-libs:alpine-3.22
+    volumes:
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/otx4dci/worker-cpp/:/worker-cpp
+      - ../.build/alpine-3.22-tsan/otx-rt:/build/otx-rt
+      - ../.output/alpine-3.22-tsan/include/:/build/include
+      - ../.output/alpine-3.22-tsan/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= Creating toolchain.cmake ========================= " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME alpine)"      >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER gcc)"          >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER g++)"        >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt (RelWithDebInfo + TSan) =========== " &&
+        echo "============================================================================ " &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_CXX_FLAGS="-Dstat64=stat -Dfstat64=fstat -fsanitize=thread -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread -static-libtsan" \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DUSE_DIAGMANAGER=OFF \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            -DBUILD_EXTERNAL_PROJECT_PATH=/worker-cpp \
+            /otx-rt &&
+        make help &&
+        make OpenTestSystem.Otx.Runtime2.Worker -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true
+
+  # docker compose run --rm builder-alpine-3.22-asan
+  # Same as builder-alpine-3.22-tsan but -fsanitize=address instead of
+  # thread -- catches actual out-of-bounds writes/reads and use-after-free
+  # (e.g. a corrupted std::list node from an unsynchronized race being
+  # dereferenced later) rather than the race itself. Same 3rd-party-libs
+  # caveat as TSan above (only our own code is instrumented).
+  # Uses clang/compiler-rt instead of gcc: Alpine's gcc package is built
+  # without libsanitizer (musl was never officially supported by GCC's
+  # sanitizer runtime), so -fsanitize=address with gcc fails with
+  # "cannot read spec file 'libsanitizer.spec'". clang+compiler-rt is
+  # Alpine's documented way to get working sanitizers on musl, so this
+  # apk-installs it into the (otherwise gcc-based) otx-3rd-libs image just
+  # for this one-shot build container -- doesn't touch the shared image.
+  # clang statically links its sanitizer runtime by default, so no
+  # -static-libasan equivalent flag is needed. Uses its own .build/.output
+  # dirs (alpine-3.22-asan); package with e.g.:
+  #   docker build -f Dockerfile.alpine-3.22.release -t otx/worker:asan \
+  #       --build-arg DEBUG_TOOLS=true --build-arg BUILD_DIR=alpine-3.22-asan .
+  builder-alpine-3.22-asan:
+    platform: linux/amd64
+    container_name: otx-rt-builder-alpine-3.22-asan
+    image: otx-3rd-libs:alpine-3.22
+    volumes:
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/otx4dci/worker-cpp/:/worker-cpp
+      - ../.build/alpine-3.22-asan/otx-rt:/build/otx-rt
+      - ../.output/alpine-3.22-asan/include/:/build/include
+      - ../.output/alpine-3.22-asan/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= Installing clang + compiler-rt =================== " &&
+        echo "============================================================================ " &&
+        apk add --no-cache clang compiler-rt &&
+        echo "============================================================================ " &&
+        echo "========================= Creating toolchain.cmake ========================= " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME alpine)"      >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER clang)"        >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER clang++)"    >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt (RelWithDebInfo + ASan) =========== " &&
+        echo "============================================================================ " &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_CXX_FLAGS="-Dstat64=stat -Dfstat64=fstat -fsanitize=address -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DUSE_DIAGMANAGER=OFF \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            -DBUILD_EXTERNAL_PROJECT_PATH=/worker-cpp \
+            /otx-rt &&
+        make help &&
+        make OpenTestSystem.Otx.Runtime2.Worker -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true
+
+  # docker compose run --rm builder-alpine-3.22-debug
+  # Same as builder-alpine-3.22 but -DCMAKE_BUILD_TYPE=RelWithDebInfo (keeps
+  # -O2 optimization -- unlike a full Debug build, which changes timing
+  # enough to mask race conditions like the Threading benchmark crash --
+  # while adding -g debug symbols so gdb can read a core dump). Uses its own
+  # .build/.output dirs (alpine-3.22-debug) so it never clobbers the
+  # Release build's binaries; point Dockerfile.alpine-3.22.release's COPY
+  # (or --build-arg DEBUG_TOOLS=true build) at
+  # .build/alpine-3.22-debug/otx-rt/bin/... to package this one.
+  builder-alpine-3.22-debug:
+    platform: linux/amd64
+    container_name: otx-rt-builder-alpine-3.22-debug
+    image: otx-3rd-libs:alpine-3.22
+    volumes:
+      - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
+      - /mnt/d/Workspace/Products/otx4dci/worker-cpp/:/worker-cpp
+      - ../.build/alpine-3.22-debug/otx-rt:/build/otx-rt
+      - ../.output/alpine-3.22-debug/include/:/build/include
+      - ../.output/alpine-3.22-debug/bin/:/build/bin
+    working_dir: /build
+    command: >
+      sh -c '
+        echo "============================================================================ " &&
+        echo "========================= Creating toolchain.cmake ========================= " &&
+        echo "============================================================================ " &&
+        echo "set(CMAKE_SYSTEM_NAME alpine)"      >  /toolchain.cmake &&
+        echo "set(CMAKE_SYSTEM_PROCESSOR x86_64)" >> /toolchain.cmake &&
+        echo "set(CMAKE_C_COMPILER gcc)"          >> /toolchain.cmake &&
+        echo "set(CMAKE_CXX_COMPILER g++)"        >> /toolchain.cmake &&
+        cat  /toolchain.cmake &&
+        echo "============================================================================ " &&
+        echo "========================= Building otx-rt (RelWithDebInfo) ================= " &&
+        echo "============================================================================ " &&
+        mkdir -p /build/otx-rt &&
+        cd /build/otx-rt &&
+        cmake -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
+            -DCMAKE_CXX_FLAGS="-Dstat64=stat -Dfstat64=fstat" \
+            -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
+            -DUSE_DIAGMANAGER=OFF \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
+            -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
+            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DCPP_BUILD_TYPE="x64" \
+            -DRt7InstallDir=/build/otx-rt/binaries/ \
+            -DASIO_ROOT=$$ASIO_ROOT \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DPoco_ROOT=$$POCO_ROOT \
+            -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
+            -DProtobuf_ROOT=$$PROTOBUF_ROOT \
+            -DgRPC_DIR=$$GRPC_ROOT/lib/cmake/grpc \
+            -DOPENSSL_ROOT_DIR=$$OPENSSL_ROOT \
+            -DLUA_ROOT=$$LUA_ROOT \
+            -DXercesC_ROOT=$$XERCESC_ROOT \
+            -DXQilla_ROOT=$$XQILLA_ROOT \
+            -DRAPIDJSON_ROOT=$$RAPIDJSON_ROOT \
+            -DJSONCONS_ROOT=$$JSONCONS_ROOT \
+            -DBUILD_EXTERNAL_PROJECT_PATH=/worker-cpp \
+            /otx-rt &&
+        make help &&
+        make OpenTestSystem.Otx.Runtime2.Worker -j8 &&
+        cp -a /build/otx-rt/bin/. /build/bin/ &&
+        cp -a /build/otx-rt/bin/include/. /build/include/
+      '
+    stdin_open: true
+    tty: true
