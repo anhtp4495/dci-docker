@@ -191,7 +191,7 @@ RUN echo    "===================================================================
 	   --prefix=$XQILLA_ROOT \
 	&& make -j8 \
 	&& make install \
- 	&& echo "" > $XQILLA_ROOT/libxqilla.so.${XQILLA_VERSION} \
+ 	&& echo "" > $XQILLA_ROOT/lib/libxqilla.so.${XQILLA_VERSION} \
 	&& rm -rf /sources/XQilla-${XQILLA_VERSION} /sources/XQilla-${XQILLA_VERSION}.tar.gz
 	
 WORKDIR /sources
