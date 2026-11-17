@@ -204,7 +204,6 @@ RUN echo    "===================================================================
 	&& cd openssl \
 	&& perl /sources/openssl/Configure \
 	   no-shared \
-	   enable-static-engine \
 	   --prefix=$OPENSSL_ROOT \
 	   --openssldir=$OPENSSL_ROOT \
 	&& make -j8 \
