@@ -4,7 +4,7 @@ services:
   builder-debian12:
     platform: linux/amd64
     container_name: otx-rt-builder-debian12
-    image: diagmanager:debian12
+    image: diagmanager-hcp5:debian12
     volumes:
       - /mnt/d/Workspace/Products/OtxDiagManager/:/otx-diagmanager
       - /mnt/d/Workspace/Products/OpenTestSystem/src/Cpp/:/otx-rt
