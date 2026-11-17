@@ -1,6 +1,6 @@
-FROM otx-3rd-libs:debian12
+FROM otx-3rd-libs-hcp5:debian12
 
-# docker build -f Dockerfile.debian12.diagmanager.build -t diagmanager:debian12 .
+# docker build -f Dockerfile.debian12.diagmanager.build -t diagmanager-hcp5:debian12 .
 
 COPY --from=vwmcd:debian12 /opt/vw /opt/vw
 

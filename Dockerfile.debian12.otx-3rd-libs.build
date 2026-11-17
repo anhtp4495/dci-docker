@@ -1,6 +1,6 @@
 FROM debian:12
 
-# docker build -f Dockerfile.debian12.otx-3rd-libs.build -t otx-3rd-libs:debian12 .
+# docker build -f Dockerfile.debian12.otx-3rd-libs.build -t otx-3rd-libs-hcp5:debian12 .
 
 # Install build tools
 RUN apt-get update && apt-get install -y \
@@ -17,11 +17,10 @@ RUN apt-get update && apt-get install -y \
 
 ARG ABSEIL_VERSION=20240722.0
 ARG PROTOBUF_VERSION=5.29.3
-ARG GRPC_VERSION=1.71.0
 ARG POCO_VERSION=1.9.4
-ARG XERCES_VERSION=3.2.4
+ARG XERCES_VERSION=3.3.0
 ARG XQILLA_VERSION=2.3.4
-ARG OPENSSL_VERSION=3.4.1
+ARG OPENSSL_VERSION=4.0.3
 ARG BOOST_VERSION=1.87.0
 ENV LUA_VERSION=5.3.5
 ARG JSONCONS_VERSION=1.0.0
@@ -32,7 +31,6 @@ ENV BUILD_CXX_STANDARD=20
 
 ENV ABSEIL_ROOT=/opt/abseil
 ENV PROTOBUF_ROOT=/opt/protobuf
-ENV GRPC_ROOT=/opt/grpc
 ENV POCO_ROOT=/opt/poco
 ENV XERCESC_ROOT=/opt/xerces-c
 ENV XQILLA_ROOT=/opt/xqilla
@@ -206,7 +204,6 @@ RUN echo    "===================================================================
 	&& cd openssl \
 	&& perl /sources/openssl/Configure \
 	   no-shared \
-	   enable-static-engine \
 	   --prefix=$OPENSSL_ROOT \
 	   --openssldir=$OPENSSL_ROOT \
 	&& make -j8 \
@@ -214,48 +211,6 @@ RUN echo    "===================================================================
 #	&& ln -s "$OPENSSL_ROOT/lib64" "$OPENSSL_ROOT/lib" \
 	&& rm -rf /sources/openssl
 	
-WORKDIR /sources
-RUN echo    "============================================================================ " \
-	&& echo "========================= Cloning grpc ======================================= " \
-	&& echo "============================================================================ " \
-	&& git clone \
-	   --depth 1 \
-	   -b v${GRPC_VERSION} \
-	   --recurse-submodules \
-	   https://github.com/grpc/grpc.git
-
-WORKDIR /sources
-RUN echo    "============================================================================ " \
-	&& echo "========================= Building grpc ===================================== " \
-	&& echo "============================================================================ " \
-	&& mkdir -p grpc/build \
-	&& cd grpc/build \
-	&& cmake -G "Unix Makefiles" \
-	   -DCMAKE_BUILD_TYPE=Release \
-	   -DCMAKE_CXX_STANDARD=$BUILD_CXX_STANDARD \
-	   -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-	   -DBUILD_SHARED_LIBS=OFF \
-	   -DgRPC_INSTALL=ON \
-	   -DgRPC_BUILD_TESTS=OFF \
-	   -DgRPC_BUILD_CSHARP_EXT=OFF \
-	   -DgRPC_BUILD_GRPC_CPP_PLUGIN=ON \
-	   -DgRPC_BUILD_CODEGEN=ON \
-	   -DgRPC_ABSL_PROVIDER=package \
-	   -DgRPC_PROTOBUF_PROVIDER=package \
-	   -DgRPC_SSL_PROVIDER=package \
-	   -DgRPC_ZLIB_PROVIDER=module \
-	   -DgRPC_CARES_PROVIDER=module \
-	   -DgRPC_RE2_PROVIDER=module \
-	   -DRE2_BUILD_TESTING=OFF \
-	   -Dabsl_DIR=$ABSEIL_ROOT/lib/cmake/absl \
-	   -DProtobuf_DIR=$PROTOBUF_ROOT/lib/cmake/protobuf \
-	   -Dutf8_range_DIR=$PROTOBUF_ROOT/lib/cmake/utf8_range \
-	   -DOPENSSL_ROOT_DIR=$OPENSSL_ROOT \
-	   -DCMAKE_INSTALL_PREFIX=$GRPC_ROOT \
-	   /sources/grpc \
-	&& make -j8 \
-	&& make install \
-	&& rm -rf /sources/grpc
 
 WORKDIR /sources
 RUN echo    "============================================================================ " \
