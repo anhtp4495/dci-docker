@@ -41,6 +41,10 @@ ENV JSONCONS_ROOT=/opt/jsoncons
 ENV RAPIDJSON_ROOT=/opt/rapidjson
 ENV ASIO_ROOT=/opt/asio
 
+# Shared build: the .so of every 3rd-party lib (and protoc, which links
+# libprotobuf/libabsl) must be resolvable both while building otx-rt and at runtime.
+ENV LD_LIBRARY_PATH=/opt/abseil/lib:/opt/protobuf/lib:/opt/poco/lib:/opt/xerces-c/lib:/opt/xqilla/lib:/opt/openssl/lib:/opt/openssl/lib64:/opt/boost/lib
+
 WORKDIR /sources
 RUN echo    "============================================================================ " \
 	&& echo "========================= Building abseil-cpp =============================== " \
@@ -55,7 +59,7 @@ RUN echo    "===================================================================
 	   -DCMAKE_BUILD_TYPE=Release \
 	   -DCMAKE_CXX_STANDARD=$BUILD_CXX_STANDARD \
 	   -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-	   -DBUILD_SHARED_LIBS=OFF \
+	   -DBUILD_SHARED_LIBS=ON \
 	   -DBUILD_TESTING=OFF \
 	   -DABSL_PROPAGATE_CXX_STD=ON \
 	   -DABSL_ENABLE_INSTALL=ON \
@@ -80,8 +84,8 @@ RUN echo    "===================================================================
 	   -Dabsl_DIR=$ABSEIL_ROOT/lib/cmake/absl \
 	   -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 	   -DCMAKE_BUILD_TYPE=Release \
-	   -DBUILD_SHARED_LIBS=OFF \
-	   -Dprotobuf_BUILD_SHARED_LIBS=OFF \
+	   -DBUILD_SHARED_LIBS=ON \
+	   -Dprotobuf_BUILD_SHARED_LIBS=ON \
 	   -Dprotobuf_MSVC_STATIC_RUNTIME=OFF \
 	   -Dprotobuf_BUILD_TESTS=OFF \
 	   -Dprotobuf_BUILD_CONFORMANCE=OFF \
@@ -112,8 +116,8 @@ RUN echo    "===================================================================
 	   -DCMAKE_BUILD_TYPE=Release \
 	   -DCMAKE_CXX_FLAGS="-std=c++$BUILD_CXX_STANDARD" \
 	   -DCMAKE_CXX_STANDARD=$BUILD_CXX_STANDARD \
-	   -DPOCO_STATIC=ON \
-	   -DBUILD_SHARED_LIBS=OFF \
+	   -DPOCO_STATIC=OFF \
+	   -DBUILD_SHARED_LIBS=ON \
 	   -DENABLE_ENCODINGS=OFF \
 	   -DENABLE_ENCODINGS_COMPILER=OFF \
 	   -DENABLE_JSON=OFF \
@@ -162,7 +166,7 @@ RUN echo    "===================================================================
 	&& cmake -G "Unix Makefiles" \
 	   -DCMAKE_CXX_STANDARD=$BUILD_CXX_STANDARD \
 	   -DCMAKE_BUILD_TYPE=Release \
-	   -DBUILD_SHARED_LIBS=OFF \
+	   -DBUILD_SHARED_LIBS=ON \
 	   -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 	   -Dtranscoder=iconv \
 	   -DCMAKE_INSTALL_PREFIX=$XERCESC_ROOT \
@@ -185,13 +189,12 @@ RUN echo    "===================================================================
 	&& cd XQilla-${XQILLA_VERSION}/build \
 	&& /sources/XQilla-${XQILLA_VERSION}/configure \
 	   CXXFLAGS="-fPIC -std=c++$BUILD_CXX_STANDARD" \
-	   --disable-shared \
-	   --enable-static \
+	   --enable-shared \
+	   --disable-static \
 	   --with-xerces=$XERCESC_ROOT \
 	   --prefix=$XQILLA_ROOT \
 	&& make -j8 \
 	&& make install \
- 	&& echo "" > $XQILLA_ROOT/lib/libxqilla.so.${XQILLA_VERSION} \
 	&& rm -rf /sources/XQilla-${XQILLA_VERSION} /sources/XQilla-${XQILLA_VERSION}.tar.gz
 	
 WORKDIR /sources
@@ -204,7 +207,7 @@ RUN echo    "===================================================================
 	   https://github.com/openssl/openssl.git \
 	&& cd openssl \
 	&& perl /sources/openssl/Configure \
-	   no-shared \
+	   shared \
 	   --prefix=$OPENSSL_ROOT \
 	   --openssldir=$OPENSSL_ROOT \
 	&& make -j8 \
@@ -225,7 +228,7 @@ RUN echo    "===================================================================
     && ./b2 \
 	   boost.locale.icu=off \
 	   install \
-	   link=static \
+	   link=shared \
 	   variant=release \
 	   threading=multi \
 	   cxxflags="-fPIC -std=c++$BUILD_CXX_STANDARD" \

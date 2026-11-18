@@ -4,6 +4,9 @@ FROM otx-3rd-libs-hcp5:debian12
 
 COPY --from=vwmcd:debian12 /opt/vw /opt/vw
 
+# Shared build: keep the 3rd-party lib dirs inherited from otx-3rd-libs and add vw
+ENV LD_LIBRARY_PATH=/opt/vw/lib:${LD_LIBRARY_PATH}
+
 # Install build tools
 
 WORKDIR /opt

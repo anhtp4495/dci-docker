@@ -41,13 +41,13 @@ services:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
             -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
-            -DDIAGMANAGER_BUILD_STATIC_LIBS=ON \
+            -DDIAGMANAGER_BUILD_STATIC_LIBS=OFF \
             -DUSE_VWMCD90=OFF \
             -DUSE_VWMCDSP=OFF \
             -DUSE_VWMCD_LINK_LIBRARY=ON \
             -DUSE_DIAGMANAGER_RUNNER=ON \
             -DASIO_ROOT=$$ASIO_ROOT \
-            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=OFF \
             -DPoco_ROOT=$$POCO_ROOT \
             -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
             -DProtobuf_ROOT=$$PROTOBUF_ROOT \
@@ -70,11 +70,11 @@ services:
             -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
             -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
             -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
-            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DRT7_BUILD_STATIC_LIBS=OFF \
             -DCPP_BUILD_TYPE="x64" \
             -DRt7InstallDir=/build/otx-rt/binaries/ \
             -DASIO_ROOT=$$ASIO_ROOT \
-            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=OFF \
             -DPoco_ROOT=$$POCO_ROOT \
             -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
             -DProtobuf_ROOT=$$PROTOBUF_ROOT \
@@ -166,11 +166,11 @@ services:
             -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
             -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
             -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
-            -DRT7_BUILD_STATIC_LIBS=ON \
+            -DRT7_BUILD_STATIC_LIBS=OFF \
             -DCPP_BUILD_TYPE="x64" \
             -DRt7InstallDir=/build/otx-rt/binaries/ \
             -DASIO_ROOT=$$ASIO_ROOT \
-            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=ON \
+            -DBOOST_ROOT=$$BOOST_ROOT -DBoost_USE_STATIC_LIBS=OFF \
             -DPoco_ROOT=$$POCO_ROOT \
             -Dabsl_DIR=$$ABSEIL_ROOT/lib/cmake/absl \
             -DProtobuf_ROOT=$$PROTOBUF_ROOT \
