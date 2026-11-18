@@ -3,6 +3,10 @@
 Native MSVC builds of the third-party libraries that the Docker images build
 with GCC. Same sources, same versions — only the toolchain differs.
 
+The same instructions in Redmine markup, ready to paste into a ticket or wiki
+page: [`xerces-c.redmine.textile`](xerces-c.redmine.textile) and
+[`openssl.redmine.textile`](openssl.redmine.textile).
+
 ## Xerces-C++ 3.3.0
 
 Windows counterpart of the `xerces-c` step in
@@ -147,3 +151,119 @@ lines out of the script and add what you need:
 
 Debug output gets a `D` suffix (`xerces-c_3D.lib`, `xerces-c_3_3D.dll`), so it
 can share an install directory with the Release build.
+
+## OpenSSL 4.0.3
+
+Windows counterpart of the `openssl` step in the same Dockerfile. Clones the
+`openssl-4.0.3` tag and builds it **shared**, for **32-bit and 64-bit**.
+
+| Script | Shell |
+| --- | --- |
+| [`build-openssl.cmd`](build-openssl.cmd) | cmd.exe |
+| [`build-openssl.ps1`](build-openssl.ps1) | PowerShell |
+
+### Requirements
+
+* Visual Studio 2022, "Desktop development with C++" workload (x64 **and** x86
+  build tools).
+* **Perl** — [Strawberry Perl](https://strawberryperl.com/), on `PATH`.
+* **NASM** — the only assembler OpenSSL supports. Strawberry Perl ships one at
+  `C:\Strawberry\c\bin\nasm.exe`.
+* Git, on `PATH`.
+
+OpenSSL uses `nmake`, not CMake, so it needs the MSVC environment. The scripts
+`call vcvarsall.bat` themselves — you do **not** have to open the
+*x64 Native Tools Command Prompt for VS 2022*; a plain elevated cmd or
+PowerShell works. Each architecture runs with its own `vcvarsall` environment,
+so the 32-bit and 64-bit builds can't contaminate each other.
+
+### Usage
+
+Same argument convention as the Xerces scripts:
+
+```bat
+.\windows\build-openssl.cmd
+```
+
+```bat
+.\windows\build-openssl.cmd Win32
+```
+
+```bat
+.\windows\build-openssl.cmd x64
+```
+
+```bat
+powershell -ExecutionPolicy Bypass -File .\windows\build-openssl.ps1 x64
+```
+
+`nmake` is single-threaded, so expect roughly 15–30 minutes per architecture.
+
+### Settings
+
+| Variable | Value |
+| --- | --- |
+| `VERSION` / `$version` | `4.0.3` — the git tag is `openssl-4.0.3` |
+| `VCVARS` / `$vcvars` | `...\2022\Community\VC\Auxiliary\Build\vcvarsall.bat` |
+| `INSTALL` / `$install` | `C:\OpenSSL-4.0.3` |
+| `WORK` / `$work` | `..\.build\windows` |
+
+### Output
+
+```
+C:\OpenSSL-4.0.3\
+├── Win32\
+│   ├── bin\      libcrypto-4.dll, libssl-4.dll, openssl.exe
+│   ├── lib\      libcrypto.lib, libssl.lib (import libraries)
+│   ├── include\  openssl\...
+│   └── openssl.cnf, certs\, private\
+└── Win64\
+    ├── bin\      libcrypto-4-x64.dll, libssl-4-x64.dll, openssl.exe
+    └── ... same layout
+```
+
+The `-x64` in the 64-bit DLL name is OpenSSL's own `multilib` suffix, not
+something the script adds.
+
+`--openssldir` is set to the same directory as `--prefix`, matching the Docker
+build, which is why `openssl.cnf` and `certs\` sit next to `bin\`.
+
+`--libdir=lib` is passed explicitly: the default for `VC-WIN64A` would be
+`lib-x64`, and pinning it keeps both architectures on the same relative paths.
+
+`no-docs` is passed because the HTML documentation is slow to generate on
+Windows and nothing here needs it.
+
+### Consuming the build
+
+Visual Studio project (64-bit configuration):
+
+* Additional include directories: `C:\OpenSSL-4.0.3\Win64\include`
+* Additional library directories: `C:\OpenSSL-4.0.3\Win64\lib`
+* Additional dependencies: `libssl.lib;libcrypto.lib`
+* Copy `libcrypto-4-x64.dll` and `libssl-4-x64.dll` from `Win64\bin` next to the
+  executable.
+
+CMake:
+
+```bat
+cmake -S . -B build -A x64 -DOPENSSL_ROOT_DIR=C:\OpenSSL-4.0.3\Win64
+```
+
+### The previous recipe
+
+```bat
+git clone https://github.com/openssl/openssl.git
+cd openssl
+git checkout openssl-3.4.1
+git clean -xfd
+perl Configure VC-WIN32 --prefix=C:\OpenSSL\Win32 --openssldir=D:\OpenSSL\Win32
+nmake
+nmake install
+```
+
+That one had to be run from the *x64 Native Tools Command Prompt*, built one
+architecture per checkout (hence the `git clean -xfd` between runs), and had
+`--prefix` and `--openssldir` on different drives. The scripts build each
+architecture in its own directory out of one shared checkout, so no cleaning
+step is needed.

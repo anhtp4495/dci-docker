@@ -1,0 +1,145 @@
+h1. Build OpenSSL 4.0.3 on Windows (shared)
+
+Scripts in the @Dockerfiles@ repository, @windows\@ folder — two equivalent versions,
+pick the shell you are in:
+
+|_. Script |_. Shell |
+| @windows\build-openssl.cmd@ | cmd.exe |
+| @windows\build-openssl.ps1@ | PowerShell |
+
+They clone the @openssl-4.0.3@ tag from
+"openssl/openssl":https://github.com/openssl/openssl and build it as a shared library
+with Visual Studio 2022.
+
+h2. Prerequisites
+
+* *Visual Studio 2022* with the *Desktop development with C++* workload — both the x64
+  *and* the x86 build tools.
+* *Perl* — "Strawberry Perl":https://strawberryperl.com/, on @PATH@.
+* *NASM* — the only assembler OpenSSL supports. Strawberry Perl ships one at
+  @C:\Strawberry\c\bin\nasm.exe@.
+* *Git*, on @PATH@.
+
+OpenSSL builds with @nmake@, not CMake, so it needs the MSVC environment. The scripts
+@call vcvarsall.bat@ themselves — you do *not* have to open the
+*x64 Native Tools Command Prompt for VS 2022*. A plain cmd or PowerShell window is
+enough, but it must be *elevated*, because the install directory is under the drive
+root.
+
+Each architecture runs with its own @vcvarsall@ environment, so the 32-bit and 64-bit
+builds cannot contaminate each other.
+
+h2. Example 1 — 32-bit, shared
+
+<pre>
+windows\build-openssl.cmd Win32
+</pre>
+
+Installs to @C:\OpenSSL-4.0.3\Win32@:
+
+|_. Path |_. Content |
+| @bin\libcrypto-4.dll@, @bin\libssl-4.dll@ | the 32-bit shared libraries |
+| @bin\openssl.exe@ | the command-line tool |
+| @lib\libcrypto.lib@, @lib\libssl.lib@ | import libraries to link against |
+| @include\openssl\@ | headers |
+| @openssl.cnf@, @certs\@, @private\@ | the @--openssldir@ tree |
+
+h2. Example 2 — 64-bit, shared
+
+<pre>
+windows\build-openssl.cmd x64
+</pre>
+
+Installs to @C:\OpenSSL-4.0.3\Win64@, same layout, but the DLLs are named
+@libcrypto-4-x64.dll@ and @libssl-4-x64.dll@. The @-x64@ is OpenSSL's own @multilib@
+suffix, not something the script adds.
+
+h2. Both in one run
+
+<pre>
+windows\build-openssl.cmd
+</pre>
+
+@nmake@ is single-threaded, so budget roughly 15–30 minutes per architecture.
+
+h2. From PowerShell instead
+
+Same argument, but the script has to be launched with @-ExecutionPolicy Bypass@ —
+the default policy refuses to load a @.ps1@ ("running scripts is disabled on this
+system"):
+
+<pre>
+powershell -ExecutionPolicy Bypass -File windows\build-openssl.ps1 x64
+</pre>
+
+h2. Settings
+
+Four variables at the top of each script, edit in place:
+
+|_. Variable |_. Value |
+| @VERSION@ / @$version@ | @4.0.3@ — the git tag is @openssl-4.0.3@ |
+| @VCVARS@ / @$vcvars@ | @...\2022\Community\VC\Auxiliary\Build\vcvarsall.bat@ |
+| @INSTALL@ / @$install@ | @C:\OpenSSL-4.0.3@ |
+| @WORK@ / @$work@ | @..\.build\windows@ — source checkout and build trees |
+
+h2. Configure flags
+
+The scripts run:
+
+<pre>
+perl <src>\Configure VC-WIN32 shared no-docs --prefix=... --openssldir=... --libdir=lib
+</pre>
+
+|_. Flag |_. Why |
+| @shared@ | matches the Docker build |
+| @no-docs@ | the HTML documentation is slow to generate on Windows and nothing here needs it |
+| @--openssldir@ = @--prefix@ | matches the Docker build, which is why @openssl.cnf@ sits next to @bin\@ |
+| @--libdir=lib@ | the default for @VC-WIN64A@ would be @lib-x64@; pinning it keeps both architectures on the same relative paths |
+
+h2. Result
+
+<pre>
+C:\OpenSSL-4.0.3\
+├── Win32\
+│   ├── bin\libcrypto-4.dll, libssl-4.dll, openssl.exe
+│   ├── lib\libcrypto.lib, libssl.lib
+│   └── include\openssl\...
+└── Win64\
+    ├── bin\libcrypto-4-x64.dll, libssl-4-x64.dll, openssl.exe
+    └── ... same layout
+</pre>
+
+h2. Consuming the build
+
+*Visual Studio project (64-bit configuration)*
+
+|_. Setting |_. Value |
+| Additional include directories | @C:\OpenSSL-4.0.3\Win64\include@ |
+| Additional library directories | @C:\OpenSSL-4.0.3\Win64\lib@ |
+| Additional dependencies | @libssl.lib;libcrypto.lib@ |
+| Post-build | copy @libcrypto-4-x64.dll@ and @libssl-4-x64.dll@ from @Win64\bin@ next to the @.exe@ |
+
+*CMake*
+
+<pre>
+cmake -S . -B build -A x64 -DOPENSSL_ROOT_DIR=C:\OpenSSL-4.0.3\Win64
+</pre>
+
+For the 32-bit configuration, swap @Win64@ for @Win32@.
+
+h2. The previous recipe
+
+<pre>
+git clone https://github.com/openssl/openssl.git
+cd openssl
+git checkout openssl-3.4.1
+git clean -xfd
+perl Configure VC-WIN32 --prefix=C:\OpenSSL\Win32 --openssldir=D:\OpenSSL\Win32
+nmake
+nmake install
+</pre>
+
+That one had to be run from the *x64 Native Tools Command Prompt*, built one
+architecture per checkout (hence the @git clean -xfd@ between runs), and put
+@--prefix@ and @--openssldir@ on different drives. The scripts build each architecture
+in its own directory out of one shared checkout, so no cleaning step is needed.
