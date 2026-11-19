@@ -267,3 +267,127 @@ architecture per checkout (hence the `git clean -xfd` between runs), and had
 `--prefix` and `--openssldir` on different drives. The scripts build each
 architecture in its own directory out of one shared checkout, so no cleaning
 step is needed.
+
+## XQilla 2.3.4
+
+| Script | Shell |
+| --- | --- |
+| [`build-xqilla.cmd`](build-xqilla.cmd) | cmd.exe |
+| [`build-xqilla.ps1`](build-xqilla.ps1) | PowerShell |
+
+**Build Xerces first.** XQilla links against it, and Xerces puts its version in
+the C++ namespace — `xercesc_3_2` versus `xercesc_3_3`. An XQilla built against
+Xerces 3.2 therefore gives unresolved externals when the consuming code is
+compiled with 3.3 headers:
+
+> unresolved external symbol `XQillaPlatformUtils::initialize(class xercesc_3_3::MemoryManager *)`
+
+Every Xerces minor version bump means rebuilding XQilla.
+
+### Usage
+
+```bat
+.\windows\build-xqilla.cmd
+```
+
+```bat
+.\windows\build-xqilla.cmd Win32
+```
+
+```bat
+.\windows\build-xqilla.cmd x64
+```
+
+The script downloads the release tarball itself (`curl` and `tar` ship with
+Windows 10+); there is no git repository to clone.
+
+### How it builds
+
+XQilla has no CMake and no autotools build on Windows — it ships Visual Studio
+solutions under `Win32Projects\`, the newest being **VC14** (VS 2015, toolset
+v140), with `Release|Win32` and `Release|x64` configurations that already link
+`xerces-c_3.lib`, the exact name `build-xerces.cmd` installs.
+
+That project is **never modified**. Two things are steered from outside:
+
+* `/p:PlatformToolset=v142` retargets VS 2015 → VS 2019 without a
+  `devenv /upgrade` pass.
+* The project's **PreBuildEvent** is cleared. By default it `cd`s into a
+  sibling `xerces-c-src` tree and builds Xerces there itself, with
+  `-G "Visual Studio 14 2015 "` — note the trailing space, which CMake rejects,
+  and which the old hand-written procedure told you to edit out by hand.
+  Xerces is already built and installed, so the whole step is dropped.
+* [`xqilla-xerces.props`](xqilla-xerces.props), injected with
+  `/p:ForceImportBeforeCppTargets`, prepends the real Xerces `include` and
+  `lib` directories and sets the language standard. XQilla's own project
+  hardcodes a sibling `../../../xerces-c-src` tree that does not exist here;
+  those dead paths stay in the list and are ignored.
+
+[`patch-xqilla.ps1`](patch-xqilla.ps1) runs first — the Windows counterpart of
+[`scripts/patch-xqilla.sh`](../scripts/patch-xqilla.sh). C++20 requires the
+document-order comparator to be `const`, and the 2018 source predates that.
+
+### Settings
+
+| Variable | Value |
+| --- | --- |
+| `VERSION` / `$version` | `2.3.4` |
+| `MSBUILD` / `$msbuild` | MSBuild of VS 2019 Community |
+| `TOOLSET` / `$toolset` | `v142` |
+| `STANDARD` / `$standard` | `stdcpp20` |
+| `XERCES` / `$xerces` | `C:\XercesC-3.3.0` — must match what `build-xerces.cmd` installed |
+| `INSTALL` / `$install` | `C:\XQilla-2.3.4-xerces-3.3.0` |
+| `WORK` / `$work` | `..\.build\windows` |
+
+The install path names the Xerces it is bound to, so a 3.2-linked and a
+3.3-linked XQilla can sit side by side without being confused for each other.
+
+### Output
+
+```
+C:\XQilla-2.3.4-xerces-3.3.0\
+├── Win32\
+│   ├── lib\xqilla23.dll, xqilla23.lib
+│   └── include\xqilla\..., xqc.h
+└── Win64\
+    └── ... same layout
+```
+
+`lib\` holds both the DLL and the import library, which is the layout
+`FindXQilla.cmake` expects (it globs `${XQilla_ROOT}/lib/xqilla*.dll`).
+
+### Consuming the build
+
+Point the runtime's CMake configure at both roots, and delete the existing
+`CMakeCache.txt` first — the cached `XQilla_LIBRARY` path is sticky:
+
+```bat
+cmake -S . -B build -A Win32 -DXercesC_ROOT=C:\XercesC-3.3.0\Win32 -DXQilla_ROOT=C:\XQilla-2.3.4-xerces-3.3.0\Win32
+```
+
+### The manual Windows procedure this replaces
+
+The hand-written steps were: download the XQilla zip, clone `xerces-c` next to
+it so the pre-build event can build it, open `XQilla.sln` in Visual Studio 2015,
+pick a configuration, compile, then copy `xqilla23.dll` and `xqilla23.lib` into
+a `lib` folder, add the `include` folder beside it, and repeat per platform —
+plus editing the pre-build event by hand to remove the trailing space in
+`"Visual Studio 14 2015 "` whenever a 32-bit build failed.
+
+The script does the same thing with the Xerces build taken out of the loop: one
+Xerces install serves both architectures, nothing in the project is edited, and
+no VS 2015 install is needed.
+
+### The Linux recipe this mirrors
+
+```bash
+../configure --with-xerces=/opt/xerces/x86_32 --prefix=/opt/xqilla/x86_32 \
+             "CXXFLAGS=-m32" "LDFLAGS=-m32" --build=i686-pc-linux-gnu
+```
+
+| Linux | Windows |
+| --- | --- |
+| `--with-xerces=<dir>` | `XercesRoot` property, via `xqilla-xerces.props` |
+| `--prefix=<dir>` | `INSTALL` |
+| `-m32` / `--build=i686-...` | `/p:Platform=Win32` |
+| `LIBS="-lcurl -lssl ... -licuuc"` | not needed — the Windows Xerces uses winsock and the native transcoder, so it pulls in no curl, OpenSSL or ICU |

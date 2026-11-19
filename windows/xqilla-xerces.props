@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Injected into XQilla's bundled VC14 project with
+  /p:ForceImportBeforeCppTargets, so the project itself is never modified.
+
+  XQilla's own project hardcodes a sibling xerces-c source tree
+  (../../../xerces-c-src/...) that does not exist here. These entries put the
+  real Xerces install in front of it; the dead paths are simply ignored.
+
+  Set from the command line:
+    XercesRoot               the Xerces install for this architecture
+    XQillaOutDir             build output folder, WITHOUT a trailing backslash
+    XQillaLanguageStandard   e.g. stdcpp20 (empty = the project's default)
+
+  OutDir is derived here rather than passed as /p:OutDir="...\" - a backslash
+  immediately before the closing quote escapes the quote, and msbuild then
+  swallows the rest of the command line into the value.
+-->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(XQillaOutDir)' != ''">
+    <OutDir>$(XQillaOutDir)\</OutDir>
+    <IntDir>$(XQillaOutDir)\obj\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <!--
+      XQilla's project has a PreBuildEvent that cd's into a sibling
+      xerces-c-src tree and builds Xerces there with the VS 2015 generator.
+      Xerces is already built and installed, so this is cleared out.
+    -->
+    <PreBuildEvent>
+      <Command></Command>
+      <Message></Message>
+    </PreBuildEvent>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(XercesRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>$(XQillaLanguageStandard)</LanguageStandard>
+      <!-- /Gm is deprecated and rejected outright alongside /std:c++20. -->
+      <MinimalRebuild>false</MinimalRebuild>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(XercesRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
