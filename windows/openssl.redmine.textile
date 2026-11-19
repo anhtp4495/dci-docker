@@ -9,11 +9,11 @@ pick the shell you are in:
 
 They clone the @openssl-4.0.3@ tag from
 "openssl/openssl":https://github.com/openssl/openssl and build it as a shared library
-with Visual Studio 2022.
+with Visual Studio 2019.
 
 h2. Prerequisites
 
-* *Visual Studio 2022* with the *Desktop development with C++* workload — both the x64
+* *Visual Studio 2019* with the *Desktop development with C++* workload — both the x64
   *and* the x86 build tools.
 * *Perl* — "Strawberry Perl":https://strawberryperl.com/, on @PATH@.
 * *NASM* — the only assembler OpenSSL supports. Strawberry Perl ships one at
@@ -22,7 +22,7 @@ h2. Prerequisites
 
 OpenSSL builds with @nmake@, not CMake, so it needs the MSVC environment. The scripts
 @call vcvarsall.bat@ themselves — you do *not* have to open the
-*x64 Native Tools Command Prompt for VS 2022*. A plain cmd or PowerShell window is
+*x64 Native Tools Command Prompt for VS 2019*. A plain cmd or PowerShell window is
 enough, but it must be *elevated*, because the install directory is under the drive
 root.
 
@@ -78,7 +78,7 @@ Four variables at the top of each script, edit in place:
 
 |_. Variable |_. Value |
 | @VERSION@ / @$version@ | @4.0.3@ — the git tag is @openssl-4.0.3@ |
-| @VCVARS@ / @$vcvars@ | @...\2022\Community\VC\Auxiliary\Build\vcvarsall.bat@ |
+| @VCVARS@ / @$vcvars@ | @C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat@ |
 | @INSTALL@ / @$install@ | @C:\OpenSSL-4.0.3@ |
 | @WORK@ / @$work@ | @..\.build\windows@ — source checkout and build trees |
 

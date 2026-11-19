@@ -8,9 +8,9 @@ pick the shell you are in:
 | @windows\build-xerces.ps1@ | PowerShell |
 
 They clone the @v3.3.0@ tag from "apache/xerces-c":https://github.com/apache/xerces-c
-and build it as a shared (DLL) Release library with Visual Studio 2022.
+and build it as a shared (DLL) Release library with Visual Studio 2019.
 
-Prerequisites: *Visual Studio 2022* with the *Desktop development with C++* workload
+Prerequisites: *Visual Studio 2019* with the *Desktop development with C++* workload
 (both the x64 *and* the x86 build tools), CMake ≥ 3.15 and Git on @PATH@.
 A Developer Command Prompt is *not* required.
 
@@ -61,7 +61,7 @@ Four variables at the top of each script, edit in place:
 
 |_. Variable |_. Value |
 | @VERSION@ / @$version@ | @3.3.0@ — the git tag is @v3.3.0@ |
-| @GENERATOR@ / @$generator@ | @Visual Studio 17 2022@ |
+| @GENERATOR@ / @$generator@ | @Visual Studio 16 2019@ |
 | @INSTALL@ / @$install@ | @C:\XercesC-3.3.0@ |
 | @WORK@ / @$work@ | @..\.build\windows@ — source checkout and build trees |
 

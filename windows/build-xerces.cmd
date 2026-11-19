@@ -12,7 +12,7 @@ rem ---------------------------------------------------------------------------
 setlocal
 
 set VERSION=3.3.0
-set GENERATOR=Visual Studio 17 2022
+set GENERATOR=Visual Studio 16 2019
 set INSTALL=C:\XercesC-3.3.0
 set WORK=%~dp0..\.build\windows
 
@@ -20,7 +20,9 @@ set TARGET=%~1
 if "%TARGET%"=="" set TARGET=both
 
 if not exist "%WORK%" mkdir "%WORK%"
-if not exist "%WORK%\xerces-c" (
+rem Check for a file inside the checkout, not just the folder: a half-deleted
+rem or interrupted clone would otherwise be mistaken for a usable source tree.
+if not exist "%WORK%\xerces-c\CMakeLists.txt" (
     git clone --depth 1 -b v%VERSION% https://github.com/apache/xerces-c.git "%WORK%\xerces-c" || goto :fail
 )
 
@@ -35,9 +37,9 @@ rem %1 = cmake platform (Win32 / x64), %2 = install folder name
 :build
 echo.
 echo ========== %2 ==========
-cmake -S "%WORK%\xerces-c" -B "%WORK%\build-%1" -G "%GENERATOR%" -A %1 -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="%INSTALL%\%2" || exit /b 1
-cmake --build   "%WORK%\build-%1" --config Release || exit /b 1
-cmake --install "%WORK%\build-%1" --config Release || exit /b 1
+cmake -S "%WORK%\xerces-c" -B "%WORK%\build-xerces-%2" -G "%GENERATOR%" -A %1 -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="%INSTALL%\%2" || exit /b 1
+cmake --build   "%WORK%\build-xerces-%2" --config Release || exit /b 1
+cmake --install "%WORK%\build-xerces-%2" --config Release || exit /b 1
 goto :eof
 
 :fail

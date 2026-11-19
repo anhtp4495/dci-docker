@@ -1,9 +1,12 @@
 services:
   otx-rt-example:
     container_name: otx-rt-debian12-example
-    image: vwmcd:debian12
+    image: diagmanager-hcp5:debian12
     volumes:
+      - ../.build/debian12/otx-diagmanager/bin/:/opt/otx-diagmanager/
+      - ../.build/debian12/otx-rt/bin/:/opt/otx-rt/
       - ../.build/debian12/otx-rt/bin/OpenTestSystem.Otx.Runtime2.Api.ReferenceApplication.Console:/workspace/OpenTestSystem.Otx.Runtime2.Api.ReferenceApplication.Console
+      - ../.build/debian12/otx-rt/bin/:/workspace/
       - /mnt/i/work/Issues/18990/otx-rt-poc-v0.0.9-redhat/input/OtxBenchmark_V4.ptx:/workspace/example.ptx
       - ./otx-runtime-api:/tmp/OpenTestSystem/10.99/OTX-Runtime-API/
     environment:
@@ -11,4 +14,6 @@ services:
       VW_MCD_CONFIG: /home/prodis/cfg
     working_dir: /workspace
     # example.ptx ENQZU-PWHL0-PLCT3-1EU84-XGH9W
-    command: ["/bin/sh", "-c", "export LD_LIBRARY_PATH=/opt/vw/lib:$$LD_LIBRARY_PATH && exec /workspace/OpenTestSystem.Otx.Runtime2.Api.ReferenceApplication.Console"]
+    command: ["/bin/sh", "-c", "ls -l /home && export LD_LIBRARY_PATH=/opt/vw/lib:/opt/otx-diagmanager/:/opt/otx-rt/:$$LD_LIBRARY_PATH && echo $$LD_LIBRARY_PATH && exec /workspace/OpenTestSystem.Otx.Runtime2.Api.ReferenceApplication.Console"]
+    stdin_open: true
+    tty: true

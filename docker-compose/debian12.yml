@@ -60,14 +60,13 @@ services:
         echo "============================================================================ " &&
         echo "========================= Building otx-rt ================================== " &&
         echo "============================================================================ " &&
-        touch /build/otx-diagmanager/lib/libProtoGenWrapper.a &&
         mkdir -p /build/otx-rt &&
         cd /build/otx-rt &&
         cmake -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_STANDARD=$$BUILD_CXX_STANDARD \
             -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
-            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/bin \
             -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
             -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
             -DRT7_BUILD_STATIC_LIBS=OFF \
@@ -163,7 +162,7 @@ services:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" \
             -DCMAKE_TOOLCHAIN_FILE=/toolchain.cmake \
             -DUSE_DIAGMANAGER=OFF \
-            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/lib \
+            -DOtxDiagManagerSourceDir=/build/otx-diagmanager/bin \
             -DOtxDiagManagerPath=/build/otx-diagmanager/bin \
             -DMCDKERNEL_LIBRARY_DIR=/opt/vw/lib \
             -DRT7_BUILD_STATIC_LIBS=OFF \

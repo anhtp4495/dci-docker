@@ -23,7 +23,7 @@ Two equivalent scripts — pick whichever shell you're in:
 
 ### Requirements
 
-* Visual Studio 2022, "Desktop development with C++" workload. Both the **x64**
+* Visual Studio 2019, "Desktop development with C++" workload. Both the **x64**
   and the **x86** build tools — a 32-bit build fails without the x86 target.
 * CMake >= 3.15 and Git, both on `PATH`.
 
@@ -66,7 +66,7 @@ The four variables at the top of each script:
 | Variable | Value |
 | --- | --- |
 | `VERSION` / `$version` | `3.3.0` — the git tag is `v3.3.0` |
-| `GENERATOR` / `$generator` | `Visual Studio 17 2022` |
+| `GENERATOR` / `$generator` | `Visual Studio 16 2019` |
 | `INSTALL` / `$install` | `C:\XercesC-3.3.0` |
 | `WORK` / `$work` | `..\.build\windows` — source checkout and build trees, git-ignored |
 
@@ -145,7 +145,7 @@ lines out of the script and add what you need:
 | --- | --- |
 | Debug build | `--config Debug` on the build and install lines |
 | Static `.lib` | `-DBUILD_SHARED_LIBS=OFF` |
-| Visual Studio 2019 | `-G "Visual Studio 16 2019"` |
+| Visual Studio 2022 | `-G "Visual Studio 17 2022"` |
 | ICU transcoder | `-Dtranscoder=icu` (needs ICU on `CMAKE_PREFIX_PATH`) |
 | `wchar_t` as `XMLCh` | `-Dxmlch-type=wchar_t` |
 
@@ -164,7 +164,7 @@ Windows counterpart of the `openssl` step in the same Dockerfile. Clones the
 
 ### Requirements
 
-* Visual Studio 2022, "Desktop development with C++" workload (x64 **and** x86
+* Visual Studio 2019, "Desktop development with C++" workload (x64 **and** x86
   build tools).
 * **Perl** — [Strawberry Perl](https://strawberryperl.com/), on `PATH`.
 * **NASM** — the only assembler OpenSSL supports. Strawberry Perl ships one at
@@ -173,7 +173,7 @@ Windows counterpart of the `openssl` step in the same Dockerfile. Clones the
 
 OpenSSL uses `nmake`, not CMake, so it needs the MSVC environment. The scripts
 `call vcvarsall.bat` themselves — you do **not** have to open the
-*x64 Native Tools Command Prompt for VS 2022*; a plain elevated cmd or
+*x64 Native Tools Command Prompt for VS 2019*; a plain elevated cmd or
 PowerShell works. Each architecture runs with its own `vcvarsall` environment,
 so the 32-bit and 64-bit builds can't contaminate each other.
 
@@ -204,7 +204,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\build-openssl.ps1 x64
 | Variable | Value |
 | --- | --- |
 | `VERSION` / `$version` | `4.0.3` — the git tag is `openssl-4.0.3` |
-| `VCVARS` / `$vcvars` | `...\2022\Community\VC\Auxiliary\Build\vcvarsall.bat` |
+| `VCVARS` / `$vcvars` | `C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat` |
 | `INSTALL` / `$install` | `C:\OpenSSL-4.0.3` |
 | `WORK` / `$work` | `..\.build\windows` |
 

@@ -15,7 +15,7 @@ param([ValidateSet('both', 'Win32', 'x64')][string] $Target = 'both')
 $ErrorActionPreference = 'Stop'
 
 $version = '4.0.3'
-$vcvars  = 'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat'
+$vcvars  = 'C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat'
 $install = 'C:\OpenSSL-4.0.3'
 $work    = Join-Path $PSScriptRoot '..\.build\windows'
 
@@ -32,7 +32,9 @@ function Invoke-VsBuild($vcArch, $commands) {
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $src = Join-Path $work 'openssl'
 
-if (-not (Test-Path $src)) {
+# Check for a file inside the checkout, not just the folder: a half-deleted or
+# interrupted clone would otherwise be mistaken for a usable source tree.
+if (-not (Test-Path (Join-Path $src 'Configure'))) {
     & git clone --depth 1 -b "openssl-$version" https://github.com/openssl/openssl.git $src
     if ($LASTEXITCODE -ne 0) { throw "git clone failed with exit code $LASTEXITCODE" }
 }
@@ -47,7 +49,7 @@ foreach ($platform in $targets.Keys) {
     if ($Target -ne 'both' -and $Target -ne $platform) { continue }
 
     $t      = $targets[$platform]
-    $build  = Join-Path $work "build-$($t.Folder)"
+    $build  = Join-Path $work "build-openssl-$($t.Folder)"
     $prefix = Join-Path $install $t.Folder
 
     New-Item -ItemType Directory -Force -Path $build | Out-Null

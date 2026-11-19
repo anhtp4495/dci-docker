@@ -13,7 +13,7 @@ param([ValidateSet('both', 'Win32', 'x64')][string] $Target = 'both')
 $ErrorActionPreference = 'Stop'
 
 $version   = '3.3.0'
-$generator = 'Visual Studio 17 2022'
+$generator = 'Visual Studio 16 2019'
 $install   = 'C:\XercesC-3.3.0'
 $work      = Join-Path $PSScriptRoot '..\.build\windows'
 
@@ -25,7 +25,9 @@ function Run($exe, $argList) {
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $src = Join-Path $work 'xerces-c'
 
-if (-not (Test-Path $src)) {
+# Check for a file inside the checkout, not just the folder: a half-deleted or
+# interrupted clone would otherwise be mistaken for a usable source tree.
+if (-not (Test-Path (Join-Path $src 'CMakeLists.txt'))) {
     Run git @('clone', '--depth', '1', '-b', "v$version",
               'https://github.com/apache/xerces-c.git', $src)
 }
@@ -36,7 +38,7 @@ $targets = [ordered]@{ 'Win32' = 'Win32'; 'x64' = 'Win64' }
 foreach ($platform in $targets.Keys) {
     if ($Target -ne 'both' -and $Target -ne $platform) { continue }
 
-    $build  = Join-Path $work "build-$platform"
+    $build  = Join-Path $work "build-xerces-$($targets[$platform])"
     $prefix = Join-Path $install $targets[$platform]
 
     Write-Host "`n========== $($targets[$platform]) ==========" -ForegroundColor Cyan

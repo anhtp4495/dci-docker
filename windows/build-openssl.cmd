@@ -14,7 +14,7 @@ rem ---------------------------------------------------------------------------
 setlocal
 
 set VERSION=4.0.3
-set VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat
+set VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat
 set INSTALL=C:\OpenSSL-4.0.3
 set WORK=%~dp0..\.build\windows
 
@@ -27,7 +27,9 @@ if not exist "%VCVARS%" (
 )
 
 if not exist "%WORK%" mkdir "%WORK%"
-if not exist "%WORK%\openssl" (
+rem Check for a file inside the checkout, not just the folder: a half-deleted
+rem or interrupted clone would otherwise be mistaken for a usable source tree.
+if not exist "%WORK%\openssl\Configure" (
     git clone --depth 1 -b openssl-%VERSION% https://github.com/openssl/openssl.git "%WORK%\openssl" || goto :fail
 )
 
@@ -45,8 +47,8 @@ setlocal
 echo.
 echo ========== %2 ==========
 call "%VCVARS%" %3 || exit /b 1
-if not exist "%WORK%\build-%2" mkdir "%WORK%\build-%2"
-cd /d "%WORK%\build-%2" || exit /b 1
+if not exist "%WORK%\build-openssl-%2" mkdir "%WORK%\build-openssl-%2"
+cd /d "%WORK%\build-openssl-%2" || exit /b 1
 if not exist makefile (
     perl "%WORK%\openssl\Configure" %1 shared no-docs --prefix="%INSTALL%\%2" --openssldir="%INSTALL%\%2" --libdir=lib || exit /b 1
 )
