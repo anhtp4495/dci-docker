@@ -1,0 +1,150 @@
+.{{kroki(plantuml)
+@startuml
+title OTX Bytecode Architecture
+
+skinparam backgroundColor #1E1E1E
+skinparam shadowing false
+skinparam ArrowFontSize 11
+skinparam ArrowColor #BBBBBB
+skinparam ArrowFontColor #E0E0E0
+skinparam defaultFontColor #E0E0E0
+skinparam titleFontColor #E0E0E0
+skinparam legendBackgroundColor #252526
+skinparam legendBorderColor #777777
+skinparam legendFontColor #E0E0E0
+skinparam rectangle {
+  BackgroundColor #2D2D2D
+  BorderColor #777777
+  FontColor #E0E0E0
+  BackgroundColor<<build>> #5A4320
+  BorderColor<<build>> #D69B2E
+  FontColor<<build>> #FFE9C7
+  BackgroundColor<<exec>> #27402A
+  BorderColor<<exec>> #6FBF73
+  FontColor<<exec>> #D9F2D9
+  BackgroundColor<<keep>> #3A3A3A
+  BorderColor<<keep>> #AAAAAA
+}
+skinparam package {
+  FontColor #E0E0E0
+  BackgroundColor #252526
+  BorderColor #777777
+}
+
+package "OTF" {
+  rectangle "OTF" as A1
+  rectangle "Generate (OTX)" as A2
+  rectangle "Lua scripts (*.lua)" as A3
+  rectangle "Export PTX" as A4
+  rectangle "PTX file" as A5
+  rectangle "Run (F5)" as A6
+
+  A1 --> A2
+  A2 --> A3
+  A3 --> A4
+  A4 --> A5
+  A3 --> A6
+}
+
+package "OTX-RT-API C# / Java" {
+  rectangle "OTX-RT-API\nC# / Java" as C1
+  rectangle "LoadPtx" as C2
+  rectangle "Extract" as C3
+  rectangle "Lua scripts (*.lua)" as C4
+  rectangle "Execute (API)" as C5
+
+  C1 --> C2 : LoadPtx
+  C2 --> C3
+  C3 --> C4
+  C1 --> C5 : later, a separate call
+}
+
+package "OTX-RT-API C++" {
+  rectangle "OTX-RT-API\nC++" as D1
+  rectangle "LoadPtx" as D2
+  rectangle "Extract" as D3
+  rectangle "Execute (API)" as D6
+
+  D1 --> D2 : LoadPtx
+  D2 --> D3
+  D1 --> D6 : later, a separate call
+}
+
+package "OpenTestSystem.Otx.UnitTest.Console" {
+  rectangle "UnitTest.Console" as E1
+  rectangle "LoadPpx" as E2
+  rectangle "Extract" as E3
+  rectangle "Lua scripts (*.lua)" as E4
+  rectangle "Execute" as E5
+
+  E1 --> E2 : LoadPpx
+  E2 --> E3
+  E3 --> E4
+  E1 --> E5 : later, a separate call
+}
+
+rectangle "Build OTX bytecode" as BUILD {
+  rectangle "Read the 112 byte header\nof Project.otxbc" as K0
+  rectangle "magic + format version" as K1
+  rectangle "Lua ABI\nLua 5.3, 32 / 64 bit,\nendianness, float format" as K2
+  rectangle "flags\ndebug info stripped or not" as K3
+  rectangle "ptx_hash\nMD5 of the .ptx file" as K4
+  rectangle "src_hash\nMD5 of the .lua sources" as K5
+  rectangle "all match\nkeep the bundle" as K6 <<keep>>
+  rectangle "mismatch or file missing\ncompile every .lua\nwrite Project.otxbc" as K7 <<build>>
+
+  K0 --> K1
+  K1 --> K2
+  K2 --> K3
+  K3 --> K4
+  K4 --> K5
+  K5 --> K6
+  K5 --> K7
+}
+
+rectangle "OTX-Runner" as RUN {
+  rectangle "Start with arguments\nOutputDir, Document, Procedure" as R0
+  rectangle "RuntimeEntryAdapter::Start" as RS
+  rectangle "BuildLuaBundleAllowed ?\ndefault false\nrunner process sets it true\n--no-build-lua-bundle sets it false" as R1
+  rectangle "Open OTX bytecode" as R3
+  rectangle "Load" as R4
+  rectangle "Execute" as R5 <<exec>>
+
+  R0 --> RS
+  RS --> R1
+  R3 --> R4
+  R4 --> R5
+}
+
+' layout: the three hosts on one row, runner and build below
+A1 -[hidden]right-> C1
+C1 -[hidden]right-> D1
+D1 -[hidden]right-> E1
+BUILD -[hidden]right-> RUN
+
+A6 --> R0 : start runner\narguments WITHOUT --no-build-lua-bundle
+C5 --> R0 : start runner\narguments WITHOUT --no-build-lua-bundle
+D6 --> R0 : Socket / Pipe\nstart runner process\narguments WITH --no-build-lua-bundle
+D6 --> RS : RAW, in process\nno arguments,\nbuild stays off by default
+E5 --> RS : RAW, in process\nSetBuildAllowed(true)
+
+R1 --> R3 : false\nsomeone else built it,\njust open it
+R1 --> K0 : true\nbuild it here
+
+D3 --> K0 : the C++ API builds\nduring LoadPtx
+
+K6 --> R3
+K7 --> R3
+
+legend left
+  |<#5A4320>| Lua -> bytecode is compiled here |
+  |<#27402A>| the procedure runs here |
+  OTF, the C# / Java API and UnitTest.Console let the runner build it.
+  The C++ API builds it during LoadPtx and starts the runner with
+  --no-build-lua-bundle, so the runner only opens what is already there.
+  No OS is checked: bytecode travels between Windows and Linux,
+  but not between 32 bit and 64 bit, which the Lua ABI field covers.
+endlegend
+
+@enduml
+}}
