@@ -23,4 +23,4 @@ services:
       VW_MCD_HOME: /opt/vw
       VW_MCD_CONFIG: /home/prodis/cfg
     working_dir: /workspace
-    command: ["/bin/sh", "-c", export LD_LIBRARY_PATH=/opt/vw/lib:/workspace:$$LD_LIBRARY_PATH && ./OpenTestSystem.Otx.Runtime.Api.UnitTest --project_folder=/workspace/project_folder "]
+    command: ["/bin/sh", "-c", "export LD_LIBRARY_PATH=/opt/vw/lib:/workspace:$$LD_LIBRARY_PATH && ./OpenTestSystem.Otx.Runtime.Api.UnitTest --project_folder=/workspace/project_folder "]
