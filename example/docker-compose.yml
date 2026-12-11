@@ -12,6 +12,18 @@ services:
     working_dir: /workspace
     # example.ptx ENQZU-PWHL0-PLCT3-1EU84-XGH9W
     command: ["/bin/sh", "-c", "export LD_LIBRARY_PATH=/opt/vw/lib:$$LD_LIBRARY_PATH && exec /workspace/OpenTestSystem.Otx.Runtime2.Api.ReferenceApplication.Console"]
+  otx-rt-testruntime:
+    container_name: otx-rt-debian12-testruntime
+    image: vwmcd:debian12
+    volumes:
+      - ../.build/debian12/otx-rt/bin:/workspace/
+      - /mnt/i/work/Issues/18990/otx-rt-poc-v0.0.9-redhat/input/OtxBenchmark_V4.ptx:/workspace/example.ptx
+      - /mnt/d/Workspace/Products/OpenTestSystem/test:/workspace/project_folder
+    environment:
+      VW_MCD_HOME: /opt/vw
+      VW_MCD_CONFIG: /home/prodis/cfg
+    working_dir: /workspace
+    command: ["/bin/sh", "-c", "export LD_LIBRARY_PATH=/opt/vw/lib:/workspace:$$LD_LIBRARY_PATH && ./TestRuntime"]
   otx-rt-unittest:
     container_name: otx-rt-debian12-unittest
     image: vwmcd:debian12
